@@ -122,7 +122,12 @@ class MainActivity : Activity() {
             val selector = if (useFront) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
             try {
                 provider.unbindAll()
-                camera = provider.bindToLifecycle(this, selector, preview, capture, video)
+                val useCaseGroup = UseCaseGroup.Builder()
+                    .addUseCase(preview)
+                    .addUseCase(capture)
+                    .addUseCase(video)
+                    .build()
+                camera = provider.bindToLifecycle(this, selector, useCaseGroup)
                 imageCapture = capture; videoCapture = video
                 capture.flashMode = if (flashOn) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF
                 val state = camera?.cameraInfo?.zoomState?.value
@@ -168,10 +173,10 @@ class MainActivity : Activity() {
                                 }
                                 val outUri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, enhancedValues)
                                 if (outUri != null) contentResolver.openOutputStream(outUri)?.use { it.write(enhanced) }
-                                runOnUiThread { Toast.makeText(this, "Версия DETAIL создана. Оригинал сохранён.", Toast.LENGTH_LONG).show() }
+                                runOnUiThread { Toast.makeText(this@MainActivity, "Версия DETAIL создана. Оригинал сохранён.", Toast.LENGTH_LONG).show() }
                             }
                         } catch (_: Exception) {
-                            runOnUiThread { Toast.makeText(this, "Не удалось улучшить копию; оригинал сохранён.", Toast.LENGTH_LONG).show() }
+                            runOnUiThread { Toast.makeText(this@MainActivity, "Не удалось улучшить копию; оригинал сохранён.", Toast.LENGTH_LONG).show() }
                         }
                     }
                 } else if (!nativeReady) {
