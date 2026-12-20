@@ -18,7 +18,7 @@ jobs:
           java-version: "17"
       - uses: android-actions/setup-android@v3
       - name: Install Android NDK
-        run: sdkmanager "ndk;27.2.12479018"
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
       - name: Install Rust and cargo-ndk
         run: |
           rustup target add aarch64-linux-android armv7-linux-androideabi
