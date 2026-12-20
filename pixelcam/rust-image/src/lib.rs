@@ -4,26 +4,23 @@ use jni::sys::jfloat;
 use jni::JNIEnv;
 use std::io::Cursor;
 
-fn empty_result(env: &mut JNIEnv) -> JByteArray {
+fn empty_result<'local>(env: &mut JNIEnv<'local>) -> JByteArray<'local> {
     env.new_byte_array(0).expect("allocate empty result")
 }
 
-/// Conservative local sharpening. This is image processing, not generative AI:
-/// it cannot recover detail that was never captured or invent objects.
+/// Conservative local sharpening; this is not generative AI.
 #[no_mangle]
-pub extern "system" fn Java_com_allingan_pixelcam_MainActivity_enhanceJpeg(
-    mut env: JNIEnv,
-    _this: JObject,
-    input: JByteArray,
+pub extern "system" fn Java_com_allingan_pixelcam_MainActivity_enhanceJpeg<'local>(
+    mut env: JNIEnv<'local>,
+    _this: JObject<'local>,
+    input: JByteArray<'local>,
     amount: jfloat,
-) -> JByteArray {
+) -> JByteArray<'local> {
     let bytes = match env.convert_byte_array(&input) {
         Ok(v) if !v.is_empty() => v,
         _ => return empty_result(&mut env),
     };
-    let decoded = match ImageReader::new(Cursor::new(bytes))
-        .with_format(ImageFormat::Jpeg)
-        .decode() {
+    let decoded = match ImageReader::with_format(Cursor::new(bytes), ImageFormat::Jpeg).decode() {
         Ok(v) => v,
         Err(_) => return empty_result(&mut env),
     };
