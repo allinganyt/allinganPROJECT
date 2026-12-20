@@ -9,7 +9,7 @@ import android.os.Bundle
 import android.provider.MediaStore
 import android.view.Gravity
 import android.widget.*
-import androidx.appcompat.app.AppCompatActivity
+import android.app.Activity
 import androidx.camera.core.*
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.*
@@ -21,7 +21,7 @@ import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : Activity() {
     private lateinit var previewView: PreviewView
     private var imageCapture: ImageCapture? = null
     private var videoCapture: VideoCapture<Recorder>? = null
@@ -30,6 +30,7 @@ class MainActivity : AppCompatActivity() {
     private var useFront = false
     private var flashOn = false
     private var videoMode = false
+    private var zoomMin = 0.5f
     private lateinit var zoomLabel: TextView
     private lateinit var statusLabel: TextView
     private lateinit var captureButton: Button
@@ -78,7 +79,7 @@ class MainActivity : AppCompatActivity() {
         zoomSeek = SeekBar(this).apply { max = 190; progress = 10 }
         zoomSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(s: SeekBar?, p: Int, user: Boolean) {
-                val ratio = 0.5f + p / 20f
+                val ratio = zoomMin + p / 20f
                 camera?.cameraControl?.setZoomRatio(ratio)
                 zoomLabel.text = String.format(Locale.US, "%.1f×", ratio)
             }
@@ -123,9 +124,10 @@ class MainActivity : AppCompatActivity() {
                 val state = camera?.cameraInfo?.zoomState?.value
                 val minZoom = state?.minZoomRatio ?: 1f
                 val maxZoom = min(state?.maxZoomRatio ?: 10f, 10f)
-                zoomSeek.max = max(0, ((maxZoom - 0.5f) * 20f).toInt())
-                val initial = 1f.coerceIn(minZoom, maxZoom)
-                zoomSeek.progress = ((initial - 0.5f) * 20f).toInt().coerceIn(0, zoomSeek.max)
+                zoomMin = max(0.5f, minZoom)
+                zoomSeek.max = max(0, ((maxZoom - zoomMin) * 20f).toInt())
+                val initial = 1f.coerceIn(zoomMin, maxZoom)
+                zoomSeek.progress = ((initial - zoomMin) * 20f).toInt().coerceIn(0, zoomSeek.max)
                 camera?.cameraControl?.setZoomRatio(initial)
                 zoomLabel.text = String.format(Locale.US, "%.1f×", initial)
                 statusLabel.text = "PIXELCAM  •  ${String.format(Locale.US, "%.1f–%.1f×", minZoom, maxZoom)}"
