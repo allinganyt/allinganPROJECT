@@ -122,12 +122,7 @@ class MainActivity : Activity() {
             val selector = if (useFront) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
             try {
                 provider.unbindAll()
-                val useCaseGroup = UseCaseGroup.Builder()
-                    .addUseCase(preview)
-                    .addUseCase(capture)
-                    .addUseCase(video)
-                    .build()
-                camera = provider.bindToLifecycle(this, selector, useCaseGroup)
+                camera = provider.bindToLifecycle(this, selector, preview, capture, video)
                 imageCapture = capture; videoCapture = video
                 capture.flashMode = if (flashOn) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF
                 val state = camera?.cameraInfo?.zoomState?.value
