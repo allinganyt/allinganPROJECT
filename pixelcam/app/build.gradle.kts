@@ -2,9 +2,11 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+
 android {
     namespace = "com.allingan.pixelcam"
     compileSdk = 35
+
     defaultConfig {
         applicationId = "com.allingan.pixelcam"
         minSdk = 26
@@ -12,7 +14,17 @@ android {
         versionCode = 1
         versionName = "1.0"
     }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
 }
+
 dependencies {
     val cameraX = "1.4.1"
     implementation("androidx.core:core-ktx:1.15.0")
