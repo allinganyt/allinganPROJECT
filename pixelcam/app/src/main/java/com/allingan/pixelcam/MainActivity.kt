@@ -18,6 +18,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import java.text.SimpleDateFormat
 import java.util.Locale
+import java.util.concurrent.Executors
 import kotlin.math.max
 import kotlin.math.min
 
@@ -31,6 +32,8 @@ class MainActivity : Activity() {
     private var flashOn = false
     private var videoMode = false
     private var zoomMin = 0.5f
+    private val imageWorker = Executors.newSingleThreadExecutor()
+    private var nativeReady = false
     private lateinit var zoomLabel: TextView
     private lateinit var statusLabel: TextView
     private lateinit var captureButton: Button
@@ -43,6 +46,7 @@ class MainActivity : Activity() {
         window.statusBarColor = Color.BLACK
         window.navigationBarColor = Color.BLACK
         buildUi()
+        nativeReady = try { System.loadLibrary("pixelcam_image"); true } catch (_: UnsatisfiedLinkError) { false }
         if (hasPermissions()) startCamera() else ActivityCompat.requestPermissions(
             this, arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO), 41
         )
@@ -137,6 +141,8 @@ class MainActivity : Activity() {
         }, ContextCompat.getMainExecutor(this))
     }
 
+    private external fun enhanceJpeg(input: ByteArray, amount: Float): ByteArray
+
     private fun takePhoto() {
         val capture = imageCapture ?: return
         val name = "PIXELCAM_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(System.currentTimeMillis()) + ".jpg"
@@ -147,7 +153,30 @@ class MainActivity : Activity() {
         val options = ImageCapture.OutputFileOptions.Builder(contentResolver, MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values).build()
         capture.takePicture(options, ContextCompat.getMainExecutor(this), object : ImageCapture.OnImageSavedCallback {
             override fun onImageSaved(result: ImageCapture.OutputFileResults) {
-                Toast.makeText(this@MainActivity, "Фото сохранено в Pictures/PIXELCAM", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@MainActivity, "Оригинал сохранён", Toast.LENGTH_SHORT).show()
+                val uri = result.savedUri
+                if (uri != null && nativeReady) {
+                    imageWorker.execute {
+                        try {
+                            val original = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return@execute
+                            val enhanced = enhanceJpeg(original, 0.65f)
+                            if (enhanced.isNotEmpty()) {
+                                val enhancedValues = ContentValues().apply {
+                                    put(MediaStore.MediaColumns.DISPLAY_NAME, name.removeSuffix(".jpg") + "_DETAIL.jpg")
+                                    put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+                                    if (Build.VERSION.SDK_INT >= 29) put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/PIXELCAM")
+                                }
+                                val outUri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, enhancedValues)
+                                if (outUri != null) contentResolver.openOutputStream(outUri)?.use { it.write(enhanced) }
+                                runOnUiThread { Toast.makeText(this, "Версия DETAIL создана. Оригинал сохранён.", Toast.LENGTH_LONG).show() }
+                            }
+                        } catch (_: Exception) {
+                            runOnUiThread { Toast.makeText(this, "Не удалось улучшить копию; оригинал сохранён.", Toast.LENGTH_LONG).show() }
+                        }
+                    }
+                } else if (!nativeReady) {
+                    Toast.makeText(this@MainActivity, "Оригинал сохранён; Rust-модуль недоступен в этой сборке.", Toast.LENGTH_LONG).show()
+                }
             }
             override fun onError(error: ImageCaptureException) {
                 Toast.makeText(this@MainActivity, "Ошибка фото: ${error.message}", Toast.LENGTH_LONG).show()
@@ -215,6 +244,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         recording?.stop()
+        imageWorker.shutdown()
         super.onDestroy()
     }
 }
